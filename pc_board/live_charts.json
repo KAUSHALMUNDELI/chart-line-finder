@@ -1,0 +1,9 @@
+{
+  "updated_at": "2026-12-19 09:52:00 IST",
+  "year": "2026",
+  "markets": {
+    "KALYAN": { "latest": "567-28-125", "append_line": "2026-W07: 567-28-125" },
+    "MAIN BAZAR": { "latest": "238-19-450", "append_line": "2026-W07: 238-19-450" },
+    "MILAN DAY": { "latest": "149-40-370", "append_line": "2026-W07: 149-40-370" }
+  }
+}
