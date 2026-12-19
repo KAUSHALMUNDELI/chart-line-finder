@@ -24,23 +24,47 @@ jobs:
           path: |
             ~/.buildozer
             ~/.gradle
-          key: buildozer-arm64-sdk33-${{ hashFiles('buildozer.spec', 'requirements.txt') }}
+          key: buildozer-arm64-sdk33-v2-${{ hashFiles('buildozer.spec', 'requirements.txt') }}
 
       - name: Install Buildozer and Dependencies
         run: |
           sudo apt-get update
           sudo apt-get install -y build-essential git ffmpeg libsdl2-dev libsdl2-image-dev libsdl2-mixer-dev libsdl2-ttf-dev libportmidi-dev libswscale-dev libavformat-dev libavcodec-dev zlib1g-dev libgstreamer1.0 gstreamer1.0-plugins-base gstreamer1.0-plugins-good
-          sudo apt-get install -y openjdk-17-jdk autoconf libtool pkg-config cmake libffi-dev libssl-dev unzip zip sdkmanager
+          sudo apt-get install -y openjdk-17-jdk autoconf libtool pkg-config cmake libffi-dev libssl-dev unzip zip
           pip install --upgrade pip
           pip install buildozer cython==0.29.36
 
-      - name: Pre-install Android SDK 33 & Build Tools
+      - name: Prepare Android SDK & cmdline-tools bridge
         env:
           ANDROID_HOME: /home/runner/.buildozer/android/platform/android-sdk
           ANDROID_SDK_ROOT: /home/runner/.buildozer/android/platform/android-sdk
         run: |
-          mkdir -p "$ANDROID_HOME"
-          yes | sdkmanager --sdk_root="$ANDROID_HOME" "platforms;android-33" "build-tools;33.0.2" "platform-tools" || true
+          set -e
+          SDK_DIR="$ANDROID_HOME"
+          mkdir -p "$SDK_DIR/cmdline-tools"
+          if [ ! -d "$SDK_DIR/cmdline-tools/latest" ]; then
+            curl -fsSL https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip -o /tmp/cmdtools.zip
+            unzip -q /tmp/cmdtools.zip -d "$SDK_DIR/cmdline-tools"
+            mv "$SDK_DIR/cmdline-tools/cmdline-tools" "$SDK_DIR/cmdline-tools/latest"
+          fi
+          yes | "$SDK_DIR/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$SDK_DIR" --licenses >/dev/null || true
+          yes | "$SDK_DIR/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$SDK_DIR" "platform-tools" "platforms;android-33" "build-tools;33.0.2"
+          mkdir -p "$SDK_DIR/tools/bin"
+          cat << 'EOF' > "$SDK_DIR/tools/bin/sdkmanager"
+          #!/usr/bin/env bash
+          SDK_ROOT="/home/runner/.buildozer/android/platform/android-sdk"
+          ARGS=()
+          for arg in "$@"; do
+            if [ "$arg" = "--update" ]; then
+              continue
+            fi
+            ARGS+=("$arg")
+          done
+          exec "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" "${ARGS[@]}"
+          EOF
+          chmod +x "$SDK_DIR/tools/bin/sdkmanager"
+          mkdir -p "$SDK_DIR/tools"
+          touch "$SDK_DIR/tools/source.properties"
 
       - name: Build APK with Buildozer
         env:
